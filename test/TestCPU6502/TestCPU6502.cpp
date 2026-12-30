@@ -108,6 +108,11 @@ void NTSC_VideoUpdateCycles( long cycles6502 )
 {
 }
 
+// From CPU/cpu_isa16.inl
+static __forceinline bool Isa16Sync(ULONG&) { return false; }
+static __forceinline bool Isa16FeedsJmp() { return false; }
+static __forceinline void Isa16FeedOpcode(BYTE&) {}
+
 //-------------------------------------
 
 #define HEATMAP_X(address)

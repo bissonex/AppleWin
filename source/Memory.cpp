@@ -2223,6 +2223,7 @@ void MemInitializeIO()
 	InitIoHandlers();
 
 	GetCardMgr().InitializeIO(pCxRomPeripheral);
+	CpuInitializeIsa16();
 }
 
 // Called by:

@@ -145,6 +145,10 @@ static bool g_irqOnLastOpcodeCycle = false;
 static eCpuType g_MainCPU = CPU_65C02;
 static eCpuType g_ActiveCPU = CPU_65C02;
 
+// The ISA16 socket board carries a W65C02S. While it is fitted, the machine
+// type (eg. II Plus) must not switch the CPU back to a 6502.
+static bool g_isa16Present = false;
+
 eCpuType GetMainCpu()
 {
 	return g_MainCPU;
@@ -156,7 +160,7 @@ void SetMainCpu(eCpuType cpu)
 	if (cpu == CPU_Z80)
 		return;
 
-	g_MainCPU = cpu;
+	g_MainCPU = g_isa16Present ? CPU_65C02 : cpu;
 }
 
 static bool IsCpu65C02(eApple2Type apple2Type)
@@ -508,6 +512,46 @@ static __forceinline bool IRQ(ULONG& uExecutedCycles, bool& flagc, bool& flagn, 
 
 //===========================================================================
 
+// ISA16: SWEET-16 engine and W65C02S on a CPU-socket board.
+// Fitted when the environment variable APPLEWIN_ISA16 is 1.
+// Control block at $C0D0-$C0DF (slot 5, which must be empty).
+
+static __forceinline uint8_t Isa16BusRead(uint16_t addr, ULONG uExecutedCycles) { return CpuRead(addr, uExecutedCycles); }
+static __forceinline void Isa16BusWrite(uint16_t addr, uint8_t value, ULONG uExecutedCycles) { CpuWrite(addr, value, uExecutedCycles); }
+
+#include "CPU/cpu_isa16.inl"
+
+static BYTE __stdcall Isa16IORead(WORD, WORD addr, BYTE, BYTE, ULONG)
+{
+	return g_isa16.ioRead(addr & 0xF);
+}
+
+static BYTE __stdcall Isa16IOWrite(WORD, WORD addr, BYTE, BYTE value, ULONG)
+{
+	g_isa16.ioWrite(addr & 0xF, value);
+	return 0;
+}
+
+// Pre: the cards' I/O handlers have been registered
+void CpuInitializeIsa16()
+{
+	const char* env = getenv("APPLEWIN_ISA16");
+	const bool requested = env && strcmp(env, "1") == 0;
+	const bool wasPresent = g_isa16Present;
+	g_isa16Present = requested && GetCardMgr().QuerySlot(SLOT5) == CT_Empty;
+	g_isa16.reset();
+	if (g_isa16Present || wasPresent)
+		SetMainCpuDefault(GetApple2Type());
+	if (g_isa16Present)
+	{
+		RegisterIoHandler(SLOT5, Isa16IORead, Isa16IOWrite, NULL, NULL, NULL, NULL);
+	}
+	if (requested)
+		LogFileOutput("ISA16: %s\n", g_isa16Present ? "fitted, control block at $C0D0" : "NOT fitted, slot 5 must be empty");
+}
+
+//===========================================================================
+
 #define HEATMAP_X(address)
 
 // 6502 & no debugger
@@ -812,6 +856,7 @@ void CpuReset()
 	regs.bJammed = 0;
 
 	g_irqDefer1Opcode = false;
+	g_isa16.reset();
 
 	SetActiveCpu(GetMainCpu());
 	z80_reset();

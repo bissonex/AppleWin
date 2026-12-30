@@ -63,6 +63,10 @@ if (BUILD_LIBRETRO OR BUILD_APPLEN OR BUILD_SA2)
   add_subdirectory(source/frontends/common2)
 endif()
 
+if (NOT WIN32 AND TARGET common2)
+  add_subdirectory(test/Isa16)
+endif()
+
 if (BUILD_APPLEN)
   add_subdirectory(source/frontends/ncurses)
 endif()

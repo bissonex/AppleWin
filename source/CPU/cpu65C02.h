@@ -105,14 +105,23 @@ static uint32_t Cpu65C02(uint32_t uTotalCycles, const bool bVideoUpdate)
 		{
 			const UINT uZ80Cycles = z80_mainloop(uTotalCycles, uExecutedCycles); CYC(uZ80Cycles)
 		}
+		else if (Isa16Sync(uExecutedCycles))
+		{
+			// One SWEET-16 instruction ran while the 65C02 was parked at SW16
+		}
 		else if (NMI(uExecutedCycles, flagc, flagn, flagv, flagz) || IRQ(uExecutedCycles, flagc, flagn, flagv, flagz))
 		{
 			// Allow AppleWin debugger's single-stepping to just step the pending IRQ
+		}
+		else if (Isa16FeedsJmp())
+		{
+			CYC(3) // JMP SW16: PC is unchanged
 		}
 		else
 		{
 			HEATMAP_X( regs.pc );
 			Fetch(iOpcode, uExecutedCycles);
+			Isa16FeedOpcode(iOpcode);
 
 			switch (iOpcode)
 			{
